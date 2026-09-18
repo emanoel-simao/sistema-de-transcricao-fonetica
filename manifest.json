@@ -1,0 +1,17 @@
+{
+  "name": "Sistema Digital Para Transcrição Fonética Dos Sons Da Fala Do Português - Brasileiro",
+  "short_name": "Sistema Digital Para Transcrição Fonética",
+  "description": "Teclado Fonético Articulatório e AAC para Fonoaudiologia.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fce4ec",
+  "theme_color": "#673ab7",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "https://iili.io/C4OJ8DQ.md.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

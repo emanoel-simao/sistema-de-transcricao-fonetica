@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="https://iili.io/C4OJ8DQ.md.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#fce4ec" id="meta-theme-color">
+    <title>Sistema Digital Para Transcrição Fonética Dos Sons Da Fala Do Português - Brasileiro</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header>
+        <div class="logo-lefran">Sistema Digital Para Transcrição Fonética Dos Sons Da Fala Do Português - Brasileiro</div>
+        <span>Teclado Fonético</span>
+        <button id="btn-install" class="btn-install">📲 Instalar App</button>
+        <div class="header-actions">
+            <button id="theme-toggle" class="icon-btn" aria-label="Mudar Tema" title="Tema">🌙</button>
+            <button id="settings-toggle" class="icon-btn" aria-label="Configurações" title="Configurações">⚙️</button>
+        </div>
+    </header>
+
+    <div id="settings-modal" class="modal-overlay">
+        <div class="modal-content">
+            <div class="modal-title">Configurações Avançadas</div>
+            <div class="setting-row">
+                <span>Vibração ao Tocar (Haptic)</span>
+                <label class="switch">
+                    <input type="checkbox" id="toggle-haptic" checked>
+                    <span class="slider"></span>
+                </label>
+            </div>
+            <div class="setting-row">
+                <span>Voz de Áudio</span>
+                <select id="voice-select" class="voice-select">
+                    <option value="hellen">Voz Feminino</option>
+                    <option value="mat">Voz Masculino</option>
+                </select>
+            </div>
+            <button id="close-modal" class="modal-close">Guardar e Fechar</button>
+        </div>
+    </div>
+
+    <main class="main-container">
+        <section class="card card--keyboard">
+            <div class="card-header">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5H4c-1.1 0-1.99.9-1.99 2L2 17c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm-9 3h2v2h-2V8zm0 3h2v2h-2v-2zM8 8h2v2H8V8zm0 3h2v2H8v-2zm-1 2H5v-2h2v2zm0-3H5V8h2v2zm9 7H8v-2h8v2zm0-4h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2zm0-3h-2V8h2v2zm3 3h-2v-2h2v2z"/></svg>
+                <span>Painel de Articulação</span>
+            </div>
+            <div id="keyboard-grid" class="keyboard-exact-grid"></div>
+            <div class="keyboard-actions">
+                <button id="btn-space" class="btn-action-keyboard">Espaço</button>
+                <button id="btn-delete" class="btn-action-keyboard">Apagar</button>
+                <button id="btn-clear" class="btn-action-keyboard btn-danger">Limpar Tudo</button>
+            </div>
+        </section>
+
+        <section class="right-column">
+            <div class="card">
+                <div class="card-header">
+                    <span>Transcrição Fonética</span>
+                </div>
+                <div class="visor-container">
+                    <input type="text" id="display" readonly placeholder="Fonemas..." value="">
+                    <div class="visor-buttons">
+                        <button id="btn-copy" class="btn-icon" aria-label="Copiar" title="Copiar">📋</button>
+                        <button id="btn-share" class="btn-icon" aria-label="Partilhar" title="Partilhar">📤</button>
+                    </div>
+                </div>
+                <div class="audio-controls">
+                    <div class="speed-slider-container">
+                        <span>🐢 Lento</span>
+                        <input type="range" id="speed-slider" min="0.6" max="2.0" step="0.1" value="1.0">
+                        <span>Rápido 🐇</span>
+                    </div>
+                    <div class="audio-buttons">
+                        <button id="btn-transcribe">Ouvir Sequência</button>
+                        <button id="btn-stop-audio">Parar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="info-fonema-card" class="card">
+                <div class="card-header">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+                    <span>Descrição Linguística</span>
+                </div>
+                <ul id="phoneme-info-list">
+                    <li><strong>Fonema:</strong> <span id="info-fonema">-</span></li>
+                    <li><strong>Fluxo de Ar:</strong> <span id="info-saida">-</span></li>
+                    <li><strong>Modo Articulatório:</strong> <span id="info-modo">-</span></li>
+                    <li><strong>Ponto de Contato:</strong> <span id="info-ponto">-</span></li>
+                    <li><strong>Vozeamento (Voz):</strong> <span id="info-vozeamento">-</span></li>
+                </ul>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="footer-content">
+            <span><strong>CRIADORES:</strong> Hellen Lemos de Souza e Matheus Francoy Alpes</span>
+            <span>•</span>
+            <span><strong>DESENVOLVEDOR:</strong> Emanoel de Oliveira Simão</span>
+        </div>
+        <div class="footer-copyright">© 2026 Sistema Digital Para Transcrição Fonética Dos Sons Da Fala Do Português - Brasileiro</div>
+    </footer>
+
+    <div id="ios-install-prompt" class="ios-prompt" style="display: none;">
+        <button id="close-ios-prompt" class="close-ios-btn" aria-label="Fechar">×</button>
+        <div class="ios-prompt-title">Instalar App 📲</div>
+        <p>Para instalar o teclado no iPhone:</p>
+        <ol>
+            <li>Toque em <strong>Compartilhar</strong> (o ícone do quadrado com a seta para cima na barra do Safari).</li>
+            <li>Role para baixo e selecione <strong>Adicionar à Tela de Início</strong>.</li>
+        </ol>
+    </div>
+
+    <script src="js/script.js"></script>
+</body>
+</html>

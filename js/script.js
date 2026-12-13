@@ -8,8 +8,8 @@ if ('serviceWorker' in navigator) {
 }
 
 // === CONFIGURAÇÃO INICIAL ===
-const defaultConfig = { haptic: true, voice: 'hellen', playbackRate: '1.0' };
-let configUsuario = { ...defaultConfig, ...JSON.parse(localStorage.getItem('lefran_config') || '{}') };
+const defaultConfig = { haptic: true, voice: 'mat', playbackRate: '1.0' };
+let configUsuario = { ...defaultConfig, ...JSON.parse(localStorage.getItem('lefran_config') || '{}'), voice: 'mat' };
 
 const toggleHaptic = document.getElementById('toggle-haptic');
 const selectVoice = document.getElementById('voice-select');
@@ -24,9 +24,14 @@ const btnCopy = document.getElementById('btn-copy');
 const btnShare = document.getElementById('btn-share');
 const grid = document.getElementById('keyboard-grid');
 const visor = document.getElementById('display');
+const btnPlayWord = document.getElementById('btn-play-word');
 const btnTranscribe = document.getElementById('btn-transcribe');
 const btnStopAudio = document.getElementById('btn-stop-audio');
 const infoCard = document.getElementById('info-fonema-card');
+const videoCard = document.getElementById('video-fonema-card');
+const videoWrapper = document.getElementById('video-wrapper');
+const videoPlayer = document.getElementById('phoneme-video');
+const videoBadge = document.getElementById('video-fonema-badge');
 const info = {
     fonema: document.getElementById('info-fonema'),
     saida: document.getElementById('info-saida'),
@@ -43,6 +48,12 @@ let currentAudioEndResolver = null;
 let ultimaTeclaClicada = null;
 let mapBotoesTeclado = {};
 let deferredPrompt = null;
+let activeAudioContext = null;
+let rawBufferCache = {};
+let trimmedBufferCache = {};
+let activeWordSource = null;
+let wordKaraokeTimeouts = [];
+let currentPlaybackToken = 0;
 
 function persistConfig() {
     localStorage.setItem('lefran_config', JSON.stringify(configUsuario));
@@ -60,6 +71,12 @@ function aplicarVelocidadeAudio(valor) {
 
     if (currentAudio) {
         currentAudio.playbackRate = velocidade;
+    }
+    if (activeWordSource) {
+        activeWordSource.playbackRate.value = velocidade;
+    }
+    if (videoPlayer) {
+        videoPlayer.playbackRate = velocidade;
     }
 
     persistConfig();
@@ -151,6 +168,10 @@ function triggerInfoPulse() {
 function resetarBotoesAudio() {
     btnTranscribe.innerText = 'Ouvir Sequência';
     btnTranscribe.disabled = false;
+    if (btnPlayWord) {
+        btnPlayWord.innerText = '🗣️ Ouvir Palavra';
+        btnPlayWord.disabled = false;
+    }
     btnStopAudio.style.display = 'none';
     removerEfeitosKaraoke();
     tocandoAudioGlobal = false;
@@ -158,8 +179,9 @@ function resetarBotoesAudio() {
 
 function persistirEstado() {
     configUsuario.haptic = !!toggleHaptic?.checked;
+    configUsuario.voice = 'mat';
     if (selectVoice) {
-        configUsuario.voice = selectVoice.value || 'hellen';
+        selectVoice.value = 'mat';
     }
     if (speedSlider) {
         configUsuario.playbackRate = speedSlider.value || '1.0';
@@ -173,7 +195,12 @@ if (toggleHaptic) {
 }
 
 if (selectVoice) {
-    selectVoice.value = configUsuario.voice || 'hellen';
+    selectVoice.value = 'mat';
+    selectVoice.addEventListener('change', () => {
+        configUsuario.voice = 'mat';
+        selectVoice.value = 'mat';
+        persistConfig();
+    });
 }
 
 sincronizarControlesVelocidade();
@@ -240,61 +267,291 @@ document.body.addEventListener('touchstart', () => requestWakeLock(), { once: tr
 const BASE_AUDIO_PATH = './audio/';
 const AUDIO_FALLBACK_TIMEOUT_MS = 1200;
 const localAudioMap = {
-    p: { hellen: ['P Hellen 2.m4a', 'P Hellen 3.m4a', 'P Hellen 1.m4a'], mat: ['P Mat 1.m4a', 'P Mat 2.m4a', 'P Mat 3.m4a'] },
-    t: { hellen: ['T Hellen 1.m4a', 'T Hellen 2.m4a', 'T Hellen 3.m4a'], mat: ['T Mat 1.m4a', 'T Mat 2.m4a', 'T Mat 3.m4a'] },
-    k: { hellen: ['K Hellen 1.m4a', 'K Hellen 2.m4a', 'K Hellen 3.m4a'], mat: ['K Mat 1.m4a', 'K Mat 2.m4a', 'K Mat 3.m4a'] },
-    b: { hellen: ['B Hellen 1.m4a', 'B Hellen 2.m4a', 'B Hellen 3.m4a'], mat: ['B Mat 1.m4a', 'B Mat 2.m4a', 'B Mat 3.m4a'] },
-    d: { hellen: ['D Hellen 2.m4a', 'D Hellen 2.m4a', 'D Hellen 2.m4a'], mat: ['D Mat 1.m4a', 'D Mat 2.m4a', 'D Mat 3.m4a'] },
-    g: { hellen: ['G Hellen 1.m4a', 'G Hellen 2.m4a', 'G Hellen 3.m4a'], mat: ['G Mat 1.m4a', 'G Mat 2.m4a', 'G Mat 3.m4a'] },
-    m: { hellen: ['M Hellen 1.m4a', 'M Hellen 2.m4a', 'M Hellen 3.m4a'], mat: ['M Mat 1.m4a', 'M Mat 2.m4a', 'M Mat 3.m4a'] },
-    n: { hellen: ['N Hellen 1.m4a', 'N Hellen 2.m4a', 'N Hellen 3.m4a'], mat: ['N Mat 1.m4a', 'N Mat 2.m4a', 'N Mat 3.m4a'] },
-    'ɲ': { hellen: ['ɲ Hellen 1.m4a', 'ɲ Hellen 2.m4a', 'ɲ Hellen 3.m4a'], mat: ['ɲ Mat 1.m4a', 'ɲ Mat 2.m4a', 'ɲ Mat 3.m4a'] },
-    f: { hellen: ['F Hellen 1.m4a', 'F Hellen 2.m4a', 'F Hellen 3.m4a'], mat: ['F Mat 1.m4a', 'F Mat 2.m4a', 'F Mat 3.m4a'] },
-    v: { hellen: ['V Hellen 1.m4a', 'V Hellen 2.m4a', 'V Hellen 2(1).m4a'], mat: ['V mat 1.m4a', 'V Mat 2.m4a', 'V Mat 3.m4a'] },
-    s: { hellen: ['S Hellen 1.m4a', 'S Hellen 2.m4a', 'S Hellen 3.m4a'], mat: ['S Mat 1.m4a', 'S Mat 2.m4a', 'S Mat 3.m4a'] },
-    z: { hellen: ['Z Hellen 1.m4a', 'Z Hellen 2.m4a', 'Z Hellen 3.m4a'], mat: ['Z Mat 1.m4a', 'Z Mat 2.m4a', 'Z Mat 3.m4a'] },
-    'ʃ': { hellen: ['ʃ Hellen 1.m4a', 'ʃ Hellen 2.m4a', 'ʃ Hellen 3.m4a'], mat: ['ʃ Mat 1.m4a', 'ʃ Mat 2.m4a', 'ʃ Mat 3.m4a'] },
-    'ʒ': { hellen: ['ʒ Hellen 1.m4a', 'ʒ Hellen 2.m4a', 'ʒ Hellen 3.m4a'], mat: ['ʒ Mat 1.m4a', 'ʒ Mat 2.m4a', 'ʒ Mat 3.m4a'] },
-    l: { hellen: ['l Hellen 1.m4a', 'l Hellen 2.m4a', 'l Hellen 3.m4a'], mat: ['l Mat 1.m4a', 'L Mat 2.m4a', 'L Mat 3.m4a'] },
-    'ʎ': { hellen: ['ʎ Hellen 1.m4a', 'ʎ Hellen 2.m4a', 'ʎ Hellen 3.m4a'], mat: ['ʎ Mat 1.m4a', 'ʎ Mat 2.m4a', 'ʎ Mat 3.m4a'] },
-    r: { hellen: ['r Hellen 1(1).m4a', 'r Hellen 2(1).m4a', 'r Hellen 3(1).m4a'], mat: ['r Mat 1(1).m4a', 'r Mat 2(1).m4a', 'r Mat 3(1).m4a'] },
-    R: { hellen: ['R Hellen 1.m4a', 'R Hellen 2.m4a', 'R Hellen 3.m4a'], mat: ['R Mat 1.m4a', 'R Mat 2.m4a', 'R Mat 3.m4a'] },
-    'ɻ': { hellen: ['ɻ Hellen 1.m4a', 'ɻ Hellen 2.m4a', 'ɻ Hellen 3.m4a'], mat: ['ɻ Mat 1.m4a', 'ɻ Mat 2.m4a', 'ɻ Mat 3.m4a'] },
-    x: { hellen: ['x Hellen 1.m4a', 'x Hellen 2.m4a', 'x Hellen 3.m4a'], mat: ['X Mat 1.m4a', 'X Mat 2.m4a', 'X Mat 3.m4a', 'X Mat 4.m4a'] },
-    'tʃ': { hellen: ['tʃ Hellen 1.m4a', 'tʃ Hellen 2.m4a', 'tʃ Hellen 3.m4a'], mat: ['tʃ Mat 1.m4a', 'tʃ Mat 2.m4a'] },
-    'dʒ': { hellen: ['dʒ Hellen 1.m4a', 'dʒ Hellen 2.m4a', 'dʒ Hellen 3.m4a'], mat: ['dʒ Mat 1.m4a', 'dʒ mat 2.m4a', 'dʒ Mat 3.m4a'] },
-    y: { hellen: ['Y Hellen 1.m4a', 'Y Hellen 2.m4a', 'Y Hellen 3.m4a'], mat: ['Y Mat  1.m4a', 'Y Mat 2.m4a', 'Y Mat 3.m4a'] },
-    w: { hellen: ['W Hellen 1.m4a', 'W Hellen 2.m4a', 'W Hellen 3.m4a'], mat: ['W Mat 1.m4a', 'W Mat 2.m4a', 'W Mat 3.m4a'] },
-    a: { hellen: ['A Hellen 1.m4a', 'A Hellen 2.m4a', 'A Hellen 3.m4a'], mat: ['a Mat 1.m4a', 'A Mat 2.m4a', 'a Mat 3.m4a'] },
-    e: { hellen: ['e Hellen 1.m4a', 'e Hellen 2.m4a', 'e Hellen 3.m4a'], mat: ['e Mat 1.m4a', 'e Mat 2.m4a', 'e Mat 3.m4a'] },
-    'ɛ': { hellen: ['ɛ Hellen 1.m4a', 'ɛ Hellen 2.m4a', 'ɛ Hellen 3.m4a'], mat: ['ɛ Mat 1.m4a', 'ɛ Mat 2.m4a', 'ɛ Mat 3.m4a'] },
-    i: { hellen: ['I Hellen 1.m4a', 'I Hellen 2.m4a', 'I Hellen 3.m4a'], mat: ['i Mat 1.m4a', 'i Mat 2.m4a', 'I Mat 3.m4a'] },
-    o: { hellen: ['O Hellen 3.m4a', 'O Hellen 2.m4a', 'O Hellen 1.m4a'], mat: ['O Mat 1.m4a', 'O mat 2.m4a', 'O Mat 3.m4a'] },
-    'ɔ': { hellen: ['ɔ Hellen 1.m4a', 'ɔ Hellen 2.m4a', 'ɔ Hellen 3.m4a'], mat: ['ɔ Mat 1.m4a', 'ɔ Mat 2.m4a', 'ɔ mat 3.m4a'] },
-    u: { hellen: ['U Hellen 1.m4a', 'U Hellen 2.m4a', 'U Hellen 2(1).m4a'], mat: ['U mat 1.m4a', 'U Mat 2.m4a', 'U mar 3.m4a'] },
-    'ĩ': { hellen: ['ĩ Hellen 1.m4a', 'ĩ Hellen 2.m4a', 'ĩ Hellen 3.m4a'], mat: ['ĩ Mat 1.m4a', 'ĩ Mat 2.m4a', 'ĩ Mat 3.m4a'] },
-    'ẽ': { hellen: ['ẽ Hellen 1.m4a', 'ẽ Hellen 2.m4a', 'ẽ Hellen 3.m4a'], mat: ['ẽ Mat 1.m4a', 'ẽ Mat 2.m4a', 'ẽ Mat 3.m4a'] },
-    'ã': { hellen: ['ã Hellen 1.m4a', 'ã Hellen 2.m4a', 'ã Hellen 3.m4a'], mat: ['ã Mat 1.m4a', 'ã Mat 2.m4a', 'ã Mat 3.m4a'] },
-    'õ': { hellen: ['õ Hellen 1.m4a', 'õ Hellen 2.m4a', 'õ Hellen 3.m4a'], mat: ['õ Mat 1.m4a', 'õ Mat 2.m4a', 'Õ Mat 3.m4a'] },
-    'ũ': { hellen: ['ũ Hellen 1.m4a', 'ũ Hellen 2.m4a', 'ũ Hellen 3.m4a'], mat: ['ũ Mat 1.m4a', 'ũ Mat 2.m4a', 'ũ Mat 3.m4a'] }
+    p: { mat: ['P Mat 1.m4a', 'P Mat 2.m4a'] },
+    t: { mat: ['T Math 1.m4a', 'T Mat 2.m4a'] },
+    k: { mat: ['K Mat 1.m4a', 'K Mat 2.m4a'] },
+    b: { mat: ['B Mat 1.m4a', 'B Mat 2.m4a'] },
+    d: { mat: ['D Mat 1.m4a', 'D Mat 2.m4a'] },
+    g: { mat: ['G Mat 1.m4a', 'G Mat 2.m4a'] },
+    m: { mat: ['M Mat 1.m4a', 'M Mat 2.m4a'] },
+    n: { mat: ['N Mat 1.m4a', 'N Mat 2.m4a'] },
+    'ɲ': { mat: ['ɲ Mat 1.m4a', 'ɲ Mat 2.m4a'] },
+    f: { mat: ['F Mat 1.m4a', 'F Mat 2.m4a'] },
+    v: { mat: ['V Mat 1.m4a', 'V Mat 2.m4a'] },
+    s: { mat: ['S Mat 1.m4a', 'S Mat 2.m4a'] },
+    z: { mat: ['Z Mat 1.m4a', 'Z Mat 2.m4a'] },
+    'ʃ': { mat: ['ʃ Mat 1.m4a', 'ʃ Mat 2.m4a'] },
+    'ʒ': { mat: ['ʒ  Mat 1.m4a', 'ʒ Mat 2.m4a'] },
+    l: { mat: ['L Mat 1.m4a', 'L Mat 2.m4a'] },
+    'ʎ': { mat: ['ʎ Mat 1.m4a', 'ʎ Mat 1(1).m4a'] },
+    r: { mat: ['r Mat 1(1).m4a', 'r Mat 2(1).m4a'] },
+    R: { mat: ['R Mat 1.m4a', 'R Mat 2.m4a'] },
+    'ɻ': { mat: ['ɻ Mat 1.m4a', 'ɻ  Mat 1.m4a'] },
+    x: { mat: ['X Mat 1.m4a', 'X Mat 2.m4a'] },
+    'tʃ': { mat: ['tʃ Mat 1.m4a', 'tʃ Mat 2.m4a'] },
+    'dʒ': { mat: ['dʒ Mat 1.m4a'] },
+    j: { mat: ['J Mat 1.m4a', 'Y Mat 1.m4a', 'Y Mat 2.m4a'] },
+    w: { mat: ['W Mat 1.m4a'] },
+    a: { mat: ['a Mat 1.m4a', 'a Mat 2.m4a'] },
+    e: { mat: ['e Mat 1.m4a', 'e Mat 2.m4a'] },
+    'ɛ': { mat: ['ɛ Mat 1.m4a', 'ɛ mat 2.m4a'] },
+    i: { mat: ['I Mat 1.m4a', 'I Mat 2.m4a'] },
+    o: { mat: ['O Mat 1.m4a', 'O Mat 2.m4a'] },
+    'ɔ': { mat: ['ɔ Mat 1.m4a', 'ɔ Mat 2.m4a'] },
+    u: { mat: ['U Mat 1.m4a'] },
+    'ĩ': { mat: ['ĩ Mat 1.m4a', 'ĩ Mat 2!.m4a'] },
+    'ẽ': { mat: ['ẽ Mat 1.m4a', 'ẽ Mat 2.m4a'] },
+    'ã': { mat: ['ã Mat 1.m4a', 'ã Mat 2.m4a', 'ã Mat 1(1).m4a', 'ã Mat 2(1).m4a'] },
+    'õ': { mat: ['Õ Mat 1.m4a', 'Õ Mat 2.m4a'] },
+    'ũ': { mat: ['Û Mat 1.m4a', 'Û mat 2.m4a'] }
 };
 
-function normalizeVoice(voice) {
-    if (!voice) return 'hellen';
-    const normalized = voice.toString().trim().toLowerCase();
-    if (normalized === 'math') return 'mat';
-    if (normalized === 'mat' || normalized === 'hellen') return normalized;
-    return 'hellen';
+function normalizeVoice() {
+    return 'mat';
 }
 
-function getAudioFileForChar(char, voice) {
-    const normalizedVoice = normalizeVoice(voice);
+function getAudioFileForChar(char) {
     const entry = localAudioMap[char];
     if (!entry) return null;
-    if (entry[normalizedVoice]?.length) return entry[normalizedVoice][0];
-    const fallback = normalizedVoice === 'hellen' ? 'mat' : 'hellen';
-    if (entry[fallback]?.length) return entry[fallback][0];
+    if (entry.mat?.length) return entry.mat[0];
     return null;
+}
+
+// === MAPA E CONTROLE DE VÍDEOS SILENCIOSOS ===
+const BASE_VIDEO_PATH = './video/';
+const VIDEO_PREPARE_TIMEOUT_MS = 700;
+const localVideoMap = {
+    p: 'P.mp4',
+    t: 'T.mp4',
+    k: 'K.mp4',
+    b: 'B.mp4',
+    d: 'D.mp4',
+    g: 'G.mp4',
+    m: 'M.mp4',
+    n: 'N.mp4',
+    'ɲ': 'ɲ.mp4',
+    f: 'F.mp4',
+    v: 'V.mp4',
+    s: 'S.mp4',
+    z: 'Z.mp4',
+    'ʃ': 'ʃ.mp4',
+    'ʒ': 'ʒ.mp4',
+    l: 'L.mp4',
+    'ʎ': 'ʎ.mp4',
+    r: 'r.mp4',
+    R: 'R(1).mp4',
+    'ɻ': 'ɻ.mp4',
+    x: 'X.mp4',
+    'tʃ': 'tʃ.mp4',
+    'dʒ': 'dʒ.mp4',
+    j: 'j.mp4',
+    w: 'W.mp4',
+    a: 'A.mp4',
+    e: 'e.mp4',
+    'ɛ': 'ɛ.mp4',
+    i: 'I.mp4',
+    o: 'o.mp4',
+    'ɔ': 'ɔ.mp4',
+    u: 'U.mp4',
+    'ĩ': 'ĩ.mp4',
+    'ẽ': 'ẽ.mp4',
+    'ã': 'ã.mp4',
+    'õ': 'õ.mp4',
+    'ũ': 'ũ.mp4'
+};
+
+// Deslocamento inicial (em segundos) para pular a pausa inicial de cada vídeo e sincronizar a boca com o áudio
+const localVideoStartOffset = {
+    p: 1.12,
+    t: 0.95,
+    k: 1.22,
+    b: 0.68,
+    d: 0.70,
+    g: 0.80,
+    m: 1.00,
+    n: 0.85,
+    'ɲ': 0.75,
+    f: 0.80,
+    v: 0.18,
+    s: 0.78,
+    z: 0.68,
+    'ʃ': 0.68,
+    'ʒ': 0.95,
+    l: 0.45,
+    'ʎ': 0.22,
+    r: 0.22,
+    R: 0.25,
+    'ɻ': 0.60,
+    x: 0.38,
+    'tʃ': 0.95,
+    'dʒ': 0.38,
+    j: 0.92,
+    w: 0.32,
+    a: 1.10,
+    e: 1.00,
+    'ɛ': 0.62,
+    i: 1.25,
+    o: 0.68,
+    'ɔ': 1.02,
+    u: 0.58,
+    'ĩ': 0.95,
+    'ẽ': 1.22,
+    'ã': 1.12,
+    'õ': 0.82,
+    'ũ': 0.42
+};
+
+function enforceMutedVideo(videoEl) {
+    if (!videoEl) return;
+    videoEl.defaultMuted = true;
+    videoEl.muted = true;
+    videoEl.volume = 0;
+}
+
+if (videoPlayer) {
+    enforceMutedVideo(videoPlayer);
+    videoPlayer.addEventListener('volumechange', () => {
+        if (!videoPlayer.muted || videoPlayer.volume > 0) {
+            enforceMutedVideo(videoPlayer);
+        }
+    });
+}
+
+function getVideoStartOffset(char) {
+    const offset = localVideoStartOffset[char];
+    return Number.isFinite(offset) && offset > 0 ? offset : 0;
+}
+
+function waitForEventOrTimeout(target, eventName, timeoutMs, isAlreadyReady) {
+    if (isAlreadyReady && isAlreadyReady()) {
+        return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+        let done = false;
+        const finish = () => {
+            if (done) return;
+            done = true;
+            target.removeEventListener(eventName, onEvent);
+            target.removeEventListener('error', onEvent);
+            clearTimeout(timer);
+            resolve();
+        };
+        const onEvent = () => finish();
+        const timer = window.setTimeout(finish, timeoutMs);
+        target.addEventListener(eventName, onEvent, { once: true });
+        target.addEventListener('error', onEvent, { once: true });
+    });
+}
+
+async function prepararVideoFonema(char, token) {
+    if (!videoCard || !videoPlayer) return false;
+    const videoFile = localVideoMap[char];
+    if (!videoFile) return false;
+
+    videoCard.style.display = 'block';
+    if (videoBadge) {
+        videoBadge.innerText = `[ ${char} ]`;
+    }
+
+    const videoUrl = new URL(BASE_VIDEO_PATH + encodeURIComponent(videoFile), window.location.href).toString();
+    const targetOffset = getVideoStartOffset(char);
+
+    enforceMutedVideo(videoPlayer);
+    videoPlayer.pause();
+    videoPlayer.playbackRate = getPlaybackRate();
+
+    if (videoPlayer.dataset.currentSrc !== videoUrl) {
+        videoPlayer.src = videoUrl;
+        videoPlayer.dataset.currentSrc = videoUrl;
+        videoPlayer.dataset.currentChar = char;
+        videoPlayer.load();
+    } else {
+        videoPlayer.dataset.currentChar = char;
+    }
+
+    await waitForEventOrTimeout(
+        videoPlayer,
+        'loadedmetadata',
+        VIDEO_PREPARE_TIMEOUT_MS,
+        () => videoPlayer.readyState >= 1
+    );
+    if (token !== undefined && token !== currentPlaybackToken) return false;
+
+    const dur = Number.isFinite(videoPlayer.duration) && videoPlayer.duration > 0 ? videoPlayer.duration : null;
+    const safeOffset = dur ? Math.min(targetOffset, Math.max(0, dur - 0.15)) : targetOffset;
+
+    if (Math.abs((videoPlayer.currentTime || 0) - safeOffset) > 0.03) {
+        const seekPromise = waitForEventOrTimeout(videoPlayer, 'seeked', 450);
+        try {
+            videoPlayer.currentTime = safeOffset;
+        } catch (e) { }
+        await seekPromise;
+    }
+    if (token !== undefined && token !== currentPlaybackToken) return false;
+
+    await waitForEventOrTimeout(
+        videoPlayer,
+        'canplay',
+        300,
+        () => videoPlayer.readyState >= 2
+    );
+    return token === undefined || token === currentPlaybackToken;
+}
+
+if (videoWrapper && videoPlayer) {
+    videoWrapper.addEventListener('click', async () => {
+        const char = videoPlayer.dataset.currentChar;
+        if (!videoPlayer.dataset.currentSrc || !char) return;
+        const token = ++currentPlaybackToken;
+        const ok = await prepararVideoFonema(char, token);
+        if (ok) {
+            enforceMutedVideo(videoPlayer);
+            videoPlayer.playbackRate = getPlaybackRate();
+            videoPlayer.play().catch(() => { });
+        }
+    });
+}
+
+async function reproduzirVideoFonema(char) {
+    const ok = await prepararVideoFonema(char);
+    if (ok && videoPlayer) {
+        enforceMutedVideo(videoPlayer);
+        videoPlayer.playbackRate = getPlaybackRate();
+        videoPlayer.play().catch(() => { });
+    }
+}
+
+function pararVideoFonema(ocultar = false) {
+    if (!videoPlayer) return;
+    videoPlayer.pause();
+    if (ocultar) {
+        videoPlayer.currentTime = 0;
+        if (videoCard) {
+            videoCard.style.display = 'none';
+        }
+        if (videoBadge) {
+            videoBadge.innerText = '[ - ]';
+        }
+    }
+}
+
+function agendarVideosSequenciaPalavra(caracteres) {
+    wordKaraokeTimeouts.forEach(clearTimeout);
+    wordKaraokeTimeouts = [];
+
+    const fonemasComVideo = caracteres.filter((ch) => Boolean(localVideoMap[ch]));
+    if (!fonemasComVideo.length) return;
+
+    reproduzirVideoFonema(fonemasComVideo[0]);
+    const intervaloMs = Math.max(240, 420 / getPlaybackRate());
+    for (let i = 1; i < fonemasComVideo.length; i += 1) {
+        const ch = fonemasComVideo[i];
+        const tId = window.setTimeout(() => {
+            if (!tocandoAudioGlobal) return;
+            reproduzirVideoFonema(ch);
+        }, i * intervaloMs);
+        wordKaraokeTimeouts.push(tId);
+    }
 }
 
 function getPlaybackRate() {
@@ -337,7 +594,7 @@ const fonemasPTBR = {
     'ã': { arquivo: 'am.mp3' },
     'õ': { arquivo: 'om.mp3' },
     'ũ': { arquivo: 'um.mp3' },
-    y: { arquivo: 'y.mp3' },
+    j: { arquivo: 'j.mp3' },
     w: { arquivo: 'w.mp3' },
     x: { arquivo: 'x.mp3' }
 };
@@ -356,7 +613,7 @@ const layoutExato = [
     [
         { char: 'ʎ', bg: '#fdd594', text: '#2a3b5c' }, { char: 'r', bg: '#fabfa4', text: '#2a3b5c' }, { char: 'R', bg: '#faaacb', text: '#2a3b5c' },
         { char: 'ɻ', bg: '#ffb7b2', text: '#2a3b5c' }, { char: 'x', bg: '#ffb7b2', text: '#2a3b5c' }, { char: 'tʃ', bg: '#b5ead7', text: '#2a3b5c' },
-        { char: 'dʒ', bg: '#e2f0cb', text: '#2a3b5c' }, { char: 'y', bg: '#dcedc1', text: '#2a3b5c' }, { char: 'w', bg: '#ffdac1', text: '#2a3b5c' }
+        { char: 'dʒ', bg: '#e2f0cb', text: '#2a3b5c' }, { char: 'j', bg: '#dcedc1', text: '#2a3b5c' }, { char: 'w', bg: '#ffdac1', text: '#2a3b5c' }
     ],
     [
         { char: 'a', bg: '#f1dae6', text: '#8b1e4e' }, { char: 'e', bg: '#a48aec', text: '#fff' }, { char: 'ɛ', bg: '#f06a9b', text: '#fff' },
@@ -397,7 +654,7 @@ const dbFonemas = {
     'ɻ': { saida: 'Oral', modo: 'Aproximante (Retroflexo)', ponto: 'Alveolar', voz: 'Sonoro' },
     'tʃ': { saida: 'Oral', modo: 'Africado', ponto: 'Palato-alveolar', voz: 'Surdo' },
     'dʒ': { saida: 'Oral', modo: 'Africado', ponto: 'Palato-alveolar', voz: 'Sonoro' },
-    y: { saida: 'Oral', modo: 'Aproximante (Semivogal)', ponto: 'Palatal', voz: 'Sonoro' },
+    j: { saida: 'Oral', modo: 'Aproximante (Semivogal)', ponto: 'Palatal', voz: 'Sonoro' },
     w: { saida: 'Oral', modo: 'Aproximante (Semivogal)', ponto: 'Labiovelar', voz: 'Sonoro' },
     a: { saida: 'Oral', modo: 'Vogal Aberta', ponto: 'Central', voz: 'Sonoro' },
     'ɛ': { saida: 'Oral', modo: 'Vogal Semiaberta', ponto: 'Anterior', voz: 'Sonoro' },
@@ -419,7 +676,7 @@ const dbFonemas = {
 
 async function reproduzirFonema(char, indexNoVisor = -1) {
     const config = fonemasPTBR[char];
-    const voice = configUsuario.voice || 'hellen';
+    const voice = 'mat';
 
     if (!config || !config.arquivo) {
         if (mapBotoesTeclado[char]) {
@@ -443,6 +700,16 @@ async function reproduzirFonema(char, indexNoVisor = -1) {
         return;
     }
 
+    wordKaraokeTimeouts.forEach(clearTimeout);
+    wordKaraokeTimeouts = [];
+    if (activeWordSource) {
+        try {
+            activeWordSource.stop();
+            activeWordSource.disconnect();
+        } catch (e) { }
+        activeWordSource = null;
+    }
+
     if (currentAudio) {
         currentAudio.pause();
         currentAudio.currentTime = 0;
@@ -452,7 +719,8 @@ async function reproduzirFonema(char, indexNoVisor = -1) {
         }
     }
 
-    const audioUrl = new URL(BASE_AUDIO_PATH + encodeURI(fileName), window.location.href).toString();
+    const token = ++currentPlaybackToken;
+    const audioUrl = new URL(BASE_AUDIO_PATH + encodeURIComponent(fileName), window.location.href).toString();
     currentAudio = new Audio(audioUrl);
     currentAudio.preload = 'auto';
     currentAudio.playbackRate = getPlaybackRate();
@@ -489,6 +757,31 @@ async function reproduzirFonema(char, indexNoVisor = -1) {
     };
 
     try {
+        const audioReadyPromise = waitForEventOrTimeout(
+            currentAudio,
+            'canplay',
+            500,
+            () => currentAudio.readyState >= 2
+        );
+        const [, videoReady] = await Promise.all([
+            audioReadyPromise,
+            prepararVideoFonema(char, token)
+        ]);
+        if (token !== currentPlaybackToken) {
+            if (currentAudioEndResolver) {
+                currentAudioEndResolver();
+                currentAudioEndResolver = null;
+            }
+            return;
+        }
+
+        const rate = getPlaybackRate();
+        currentAudio.playbackRate = rate;
+        if (videoReady && videoPlayer) {
+            enforceMutedVideo(videoPlayer);
+            videoPlayer.playbackRate = rate;
+            videoPlayer.play().catch(() => { });
+        }
         await currentAudio.play();
         await audioEnded;
     } catch (error) {
@@ -578,12 +871,26 @@ document.getElementById('btn-clear').addEventListener('click', () => {
         item.innerText = '-';
     });
     btnStopAudio.click();
+    pararVideoFonema(true);
     requestWakeLock();
 });
 
 btnStopAudio.addEventListener('click', () => {
     vibrarTecla();
+    currentPlaybackToken += 1;
     tocandoAudioGlobal = false;
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+    }
+    wordKaraokeTimeouts.forEach(clearTimeout);
+    wordKaraokeTimeouts = [];
+    if (activeWordSource) {
+        try {
+            activeWordSource.stop();
+            activeWordSource.disconnect();
+        } catch (e) { }
+        activeWordSource = null;
+    }
     if (currentAudio) {
         currentAudio.pause();
         currentAudio.currentTime = 0;
@@ -592,6 +899,7 @@ btnStopAudio.addEventListener('click', () => {
         currentAudioEndResolver();
         currentAudioEndResolver = null;
     }
+    pararVideoFonema(false);
     resetarBotoesAudio();
 });
 
@@ -616,7 +924,7 @@ btnShare.addEventListener('click', () => {
     if (!sequenciaDigitada.length) return;
 
     if (navigator.share) {
-        navigator.share({ title: 'Transcrição Fonética', text: sequenciaDigitada.join('') }).catch(() => {});
+        navigator.share({ title: 'Transcrição Fonética', text: sequenciaDigitada.join('') }).catch(() => { });
     } else {
         alert('A partilha nativa não é suportada. Use o botão copiar.');
     }
@@ -630,9 +938,23 @@ btnTranscribe.addEventListener('click', async () => {
     tocandoAudioGlobal = true;
 
     btnTranscribe.disabled = true;
+    if (btnPlayWord) btnPlayWord.disabled = true;
     btnTranscribe.innerText = 'Reproduzindo...';
     btnStopAudio.style.display = 'block';
     removerEfeitosKaraoke();
+
+    wordKaraokeTimeouts.forEach(clearTimeout);
+    wordKaraokeTimeouts = [];
+    if ('speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+    }
+    if (activeWordSource) {
+        try {
+            activeWordSource.stop();
+            activeWordSource.disconnect();
+        } catch (e) { }
+        activeWordSource = null;
+    }
 
     if (currentAudio) {
         currentAudio.pause();
@@ -657,6 +979,355 @@ btnTranscribe.addEventListener('click', async () => {
 
     resetarBotoesAudio();
 });
+
+// === MOTOR DE REPRODUÇÃO DE PALAVRA CORRIDA (WEB AUDIO API) ===
+// Dicionário extensível para futuras palavras gravadas inteiras pela voz masculina
+const bancoPalavrasGravadas = {
+    // Exemplo: 'patu': { mat: 'audio/palavras/pato_mat.m4a' }
+};
+
+function getAudioContext() {
+    if (!activeAudioContext) {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+            activeAudioContext = new AudioCtx();
+        }
+    }
+    if (activeAudioContext && activeAudioContext.state === 'suspended') {
+        activeAudioContext.resume().catch(() => { });
+    }
+    return activeAudioContext;
+}
+
+async function fetchAudioBuffer(url, ctx) {
+    if (rawBufferCache[url]) {
+        return rawBufferCache[url];
+    }
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`Falha ao descarregar áudio: ${url}`);
+    }
+    const arrayBuf = await response.arrayBuffer();
+    const decoded = await ctx.decodeAudioData(arrayBuf);
+    rawBufferCache[url] = decoded;
+    return decoded;
+}
+
+// Pré-carrega as vozes do sistema
+if ('speechSynthesis' in window) {
+    window.speechSynthesis.getVoices();
+    if (window.speechSynthesis.onvoiceschanged !== undefined) {
+        window.speechSynthesis.onvoiceschanged = () => {
+            window.speechSynthesis.getVoices();
+        };
+    }
+}
+
+// Seleciona a melhor voz instalada no dispositivo de acordo com o gênero (feminino ou masculino)
+function obterMelhorVozTTS(ehMasculino) {
+    if (!('speechSynthesis' in window)) return null;
+    const vozes = window.speechSynthesis.getVoices();
+    if (!vozes || !vozes.length) return null;
+
+    const vozesPt = vozes.filter((v) => {
+        const l = (v.lang || '').toLowerCase().replace('_', '-');
+        return l.includes('pt-br') || l.includes('pt');
+    });
+    const candidatas = vozesPt.length ? vozesPt : vozes;
+
+    const termosMasc = ['male', 'homem', 'masculin', 'daniel', 'antonio', 'felipe', 'thiago', 'fabio', 'jfs', 'pt-br-x-jfs'];
+    const termosFem = ['female', 'mulher', 'feminin', 'maria', 'luciana', 'francisca', 'yara', 'heloisa', 'vitoria', 'leticia', 'brenda', 'afs', 'pt-br-x-afs'];
+
+    const desejados = ehMasculino ? termosMasc : termosFem;
+    const indesejados = ehMasculino ? termosFem : termosMasc;
+
+    let melhor = candidatas.find((v) => {
+        const n = (v.name || '').toLowerCase();
+        return desejados.some((k) => n.includes(k));
+    });
+
+    if (!melhor && ehMasculino) {
+        melhor = candidatas.find((v) => {
+            const n = (v.name || '').toLowerCase();
+            return !indesejados.some((k) => n.includes(k));
+        });
+    }
+
+    return melhor || candidatas[0] || null;
+}
+
+// Converte símbolos fonéticos para texto em português para leitura fluida da palavra
+function converterFonemasParaTexto(arr) {
+    if (!arr || !arr.length) return '';
+    return arr.join('')
+        .replace(/[\[\]\/ˈˌ]/g, '')
+        .replace(/j/g, 'i')
+        .replace(/ʃ/g, 'ch')
+        .replace(/ʒ/g, 'j')
+        .replace(/ʎ/g, 'lh')
+        .replace(/ɲ/g, 'nh')
+        .replace(/tʃ/g, 'tch')
+        .replace(/dʒ/g, 'dj')
+        .replace(/ã/g, 'an')
+        .replace(/ẽ/g, 'en')
+        .replace(/ĩ/g, 'in')
+        .replace(/õ/g, 'on')
+        .replace(/ũ/g, 'un')
+        .replace(/ɛ/g, 'é')
+        .replace(/ɔ/g, 'ó')
+        .replace(/w/g, 'u')
+        .replace(/ɻ/g, 'r')
+        .replace(/R/g, 'rr')
+        .trim();
+}
+
+async function getAudioBuffer(url, ctx) {
+    if (rawBufferCache[url]) {
+        return rawBufferCache[url];
+    }
+    return await fetchAudioBuffer(url, ctx);
+}
+
+// Concatena todos os fonemas sem cortar nem descartar nenhuma letra (garante que todas toquem)
+function concatenarFonemasEmPalavra(itens, ctx) {
+    const sampleRate = ctx.sampleRate;
+    const spacePauseSamples = Math.floor(0.18 * sampleRate);
+
+    let totalLength = 0;
+    const cues = [];
+
+    for (let i = 0; i < itens.length; i++) {
+        const item = itens[i];
+        if (item.isSpace) {
+            totalLength += spacePauseSamples;
+            continue;
+        }
+        const buf = item.buffer;
+        if (!buf) continue;
+        const startSample = totalLength;
+        cues.push({
+            char: item.char,
+            indexNoVisor: item.indexNoVisor,
+            startSample: startSample,
+            durationSamples: buf.length,
+            buf: buf
+        });
+        totalLength = startSample + buf.length;
+    }
+
+    if (totalLength <= 0) return null;
+
+    const masterBuffer = ctx.createBuffer(2, totalLength, sampleRate);
+    const masterLeft = masterBuffer.getChannelData(0);
+    const masterRight = masterBuffer.getChannelData(1);
+
+    for (let i = 0; i < cues.length; i++) {
+        const cue = cues[i];
+        const buf = cue.buf;
+        const left = buf.getChannelData(0);
+        const right = buf.numberOfChannels > 1 ? buf.getChannelData(1) : left;
+
+        for (let s = 0; s < buf.length; s++) {
+            const destIdx = cue.startSample + s;
+            if (destIdx < totalLength) {
+                masterLeft[destIdx] += left[s];
+                masterRight[destIdx] += right[s];
+            }
+        }
+    }
+
+    // Normalização para evitar clipping/distorção
+    let peak = 0;
+    for (let i = 0; i < totalLength; i++) {
+        const valL = Math.abs(masterLeft[i]);
+        const valR = Math.abs(masterRight[i]);
+        if (valL > peak) peak = valL;
+        if (valR > peak) peak = valR;
+    }
+    if (peak > 0.95) {
+        const gain = 0.95 / peak;
+        for (let i = 0; i < totalLength; i++) {
+            masterLeft[i] *= gain;
+            masterRight[i] *= gain;
+        }
+    }
+
+    return { masterBuffer, cues };
+}
+
+if (btnPlayWord) {
+    btnPlayWord.addEventListener('click', async () => {
+        if (!sequenciaDigitada.length || tocandoAudioGlobal) return;
+
+        vibrarTecla();
+        requestWakeLock();
+        tocandoAudioGlobal = true;
+
+        btnPlayWord.disabled = true;
+        btnTranscribe.disabled = true;
+        btnPlayWord.innerText = 'Falando...';
+        btnStopAudio.style.display = 'block';
+        removerEfeitosKaraoke();
+
+        wordKaraokeTimeouts.forEach(clearTimeout);
+        wordKaraokeTimeouts = [];
+
+        if (currentAudio) {
+            currentAudio.pause();
+            currentAudio.currentTime = 0;
+        }
+        if (activeWordSource) {
+            try {
+                activeWordSource.stop();
+                activeWordSource.disconnect();
+            } catch (e) { }
+            activeWordSource = null;
+        }
+
+        const voice = 'mat';
+        const textoLimpo = converterFonemasParaTexto(sequenciaDigitada).toLowerCase();
+
+        // 1. Prioridade: Se existir a palavra gravada completa em estúdio
+        const palavraGravada = bancoPalavrasGravadas[textoLimpo];
+        if (palavraGravada) {
+            const arquivoPalavra = palavraGravada.mat || palavraGravada[voice];
+            if (arquivoPalavra) {
+                const audioUrl = new URL(arquivoPalavra, window.location.href).toString();
+                currentAudio = new Audio(audioUrl);
+                currentAudio.playbackRate = getPlaybackRate();
+                agendarVideosSequenciaPalavra(sequenciaDigitada);
+                await currentAudio.play();
+                await new Promise((resolve) => {
+                    currentAudio.onended = resolve;
+                    currentAudio.onerror = resolve;
+                });
+                wordKaraokeTimeouts.forEach(clearTimeout);
+                wordKaraokeTimeouts = [];
+                resetarBotoesAudio();
+                return;
+            }
+        }
+
+        // 2. Fala Contínua da Palavra (Síntese de Voz Nativa em Português Brasileiro - Voz Masculina)
+        if ('speechSynthesis' in window && textoLimpo) {
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(textoLimpo);
+            utterance.lang = 'pt-BR';
+            utterance.rate = Math.min(1.4, Math.max(0.7, getPlaybackRate()));
+
+            const ehMasculino = true;
+            // Ajusta o tom (pitch) mais grave para voz masculina
+            utterance.pitch = 0.8;
+
+            const vozEscolhida = obterMelhorVozTTS(ehMasculino);
+            if (vozEscolhida) {
+                utterance.voice = vozEscolhida;
+            }
+
+            utterance.onend = () => {
+                wordKaraokeTimeouts.forEach(clearTimeout);
+                wordKaraokeTimeouts = [];
+                resetarBotoesAudio();
+            };
+            utterance.onerror = () => {
+                wordKaraokeTimeouts.forEach(clearTimeout);
+                wordKaraokeTimeouts = [];
+                resetarBotoesAudio();
+            };
+
+            agendarVideosSequenciaPalavra(sequenciaDigitada);
+            window.speechSynthesis.speak(utterance);
+            return;
+        }
+
+        // 3. Fallback: Concatenação segura de todos os fonemas sem cortes
+        const ctx = getAudioContext();
+        if (!ctx) {
+            resetarBotoesAudio();
+            return;
+        }
+
+        try {
+            const itensParaMontar = [];
+            let stringPos = 0;
+
+            for (let i = 0; i < sequenciaDigitada.length; i++) {
+                const char = sequenciaDigitada[i];
+                if (char === ' ') {
+                    itensParaMontar.push({ isSpace: true });
+                    stringPos += 1;
+                    continue;
+                }
+                const fileName = getAudioFileForChar(char, voice);
+                if (fileName) {
+                    const url = new URL(BASE_AUDIO_PATH + encodeURIComponent(fileName), window.location.href).toString();
+                    itensParaMontar.push({ char, url, indexNoVisor: stringPos });
+                }
+                stringPos += char.length;
+            }
+
+            const fonemasValidos = itensParaMontar.filter((it) => !it.isSpace);
+            if (!fonemasValidos.length) {
+                resetarBotoesAudio();
+                return;
+            }
+
+            for (const item of fonemasValidos) {
+                if (!tocandoAudioGlobal) {
+                    resetarBotoesAudio();
+                    return;
+                }
+                item.buffer = await getAudioBuffer(item.url, ctx);
+            }
+
+            if (!tocandoAudioGlobal) {
+                resetarBotoesAudio();
+                return;
+            }
+
+            const resultado = concatenarFonemasEmPalavra(itensParaMontar, ctx);
+            if (!resultado || !resultado.masterBuffer) {
+                resetarBotoesAudio();
+                return;
+            }
+
+            const { masterBuffer, cues } = resultado;
+            const rate = getPlaybackRate();
+
+            activeWordSource = ctx.createBufferSource();
+            activeWordSource.buffer = masterBuffer;
+            activeWordSource.playbackRate.value = rate;
+            activeWordSource.connect(ctx.destination);
+
+            activeWordSource.onended = () => {
+                wordKaraokeTimeouts.forEach(clearTimeout);
+                wordKaraokeTimeouts = [];
+                resetarBotoesAudio();
+                activeWordSource = null;
+            };
+
+            const sampleRate = ctx.sampleRate;
+            cues.forEach((cue) => {
+                const delayMs = (cue.startSample / sampleRate / rate) * 1000;
+                const tId = window.setTimeout(() => {
+                    if (!tocandoAudioGlobal) return;
+                    removerEfeitosKaraoke();
+                    if (mapBotoesTeclado[cue.char]) {
+                        mapBotoesTeclado[cue.char].classList.add('playing-karaoke');
+                    }
+                    reproduzirVideoFonema(cue.char);
+                    setVisorSelectionIfFocused(cue.indexNoVisor, cue.char.length);
+                }, delayMs);
+                wordKaraokeTimeouts.push(tId);
+            });
+
+            activeWordSource.start(0);
+        } catch (err) {
+            console.error('Erro ao reproduzir palavra:', err);
+            resetarBotoesAudio();
+        }
+    });
+}
 
 document.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey) return;

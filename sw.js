@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lefran-cache-v9';
+const CACHE_NAME = 'lefran-cache-v17';
 const urlsToCache = [
   './',
   './index.html',
@@ -33,26 +33,24 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+
   event.respondWith(
-    caches.match(event.request)
-      .then(response => {
-        // Se o ficheiro já estiver no cache, devolve imediatamente
-        if (response) {
-          return response;
+    fetch(event.request)
+      .then(networkResponse => {
+        if (networkResponse && networkResponse.status === 200) {
+          const cacheCopy = networkResponse.clone();
+          caches.open(CACHE_NAME).then(cache => {
+            cache.put(event.request, cacheCopy);
+          });
         }
-        
-        // Se não estiver, vai buscar à internet
-        return fetch(event.request).then(networkResponse => {
-          // Se for um áudio do GitHub, guarda uma cópia no cache para a próxima vez! (Offline Real)
-          if (event.request.url.includes('raw.githubusercontent.com') && event.request.url.endsWith('.mp3')) {
-            let cacheCopy = networkResponse.clone();
-            caches.open(CACHE_NAME).then(cache => {
-              cache.put(event.request, cacheCopy);
-            });
+        return networkResponse;
+      })
+      .catch(() => {
+        return caches.match(event.request).then(response => {
+          if (response) {
+            return response;
           }
-          return networkResponse;
-        }).catch(() => {
-          // Fallback seguro caso esteja totalmente sem internet
           console.warn("Offline: Ficheiro não encontrado no cache.");
         });
       })

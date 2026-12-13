@@ -442,7 +442,7 @@ async function prepararVideoFonema(char, token) {
 
     videoCard.style.display = 'block';
     if (videoBadge) {
-        videoBadge.innerText = `[ ${char} ]`;
+        videoBadge.innerText = `/ ${char} /`;
     }
 
     const videoUrl = new URL(BASE_VIDEO_PATH + encodeURIComponent(videoFile), window.location.href).toString();
@@ -522,7 +522,7 @@ function pararVideoFonema(ocultar = false) {
             videoCard.style.display = 'none';
         }
         if (videoBadge) {
-            videoBadge.innerText = '[ - ]';
+            videoBadge.innerText = '/ - /';
         }
     }
 }
@@ -593,28 +593,28 @@ const fonemasPTBR = {
 
 const layoutExato = [
     [
-        { char: 'p', bg: '#f26896', text: '#fff' }, { char: 't', bg: '#5f95f4', text: '#fff' }, { char: 'k', bg: '#95dbe5', text: '#2a3b5c' },
-        { char: 'b', bg: '#a58bef', text: '#fff' }, { char: 'd', bg: '#5dbbf6', text: '#fff' }, { char: 'g', bg: '#aee7c2', text: '#2a3b5c' },
-        { char: 'm', bg: '#5bb7f6', text: '#fff' }, { char: 'n', bg: '#97dbe2', text: '#2a3b5c' }
+        { char: 'p', bg: '#f26896', text: '#fff' }, { char: 't', bg: '#f26896', text: '#fff' }, { char: 'k', bg: '#f26896', text: '#fff' },
+        { char: 'b', bg: '#f26896', text: '#fff' }, { char: 'd', bg: '#f26896', text: '#fff' }, { char: 'g', bg: '#f26896', text: '#fff' },
+        { char: 'm', bg: '#5bb7f6', text: '#fff' }, { char: 'n', bg: '#5bb7f6', text: '#fff' }
     ],
     [
-        { char: 'ɲ', bg: '#b2e8c0', text: '#2a3b5c' }, { char: 'f', bg: '#eef69c', text: '#2a3b5c' }, { char: 's', bg: '#fbd093', text: '#2a3b5c' },
-        { char: 'ʃ', bg: '#a389ec', text: '#fff' }, { char: 'v', bg: '#fce891', text: '#2a3b5c' }, { char: 'z', bg: '#f9b6a1', text: '#2a3b5c' },
-        { char: 'ʒ', bg: '#5e95f4', text: '#fff' }, { char: 'l', bg: '#fef18f', text: '#2a3b5c' }
+        { char: 'ɲ', bg: '#5bb7f6', text: '#fff' }, { char: 'f', bg: '#f57c00', text: '#fff' }, { char: 's', bg: '#f57c00', text: '#fff' },
+        { char: 'ʃ', bg: '#f57c00', text: '#fff' }, { char: 'v', bg: '#f57c00', text: '#fff' }, { char: 'z', bg: '#f57c00', text: '#fff' },
+        { char: 'ʒ', bg: '#f57c00', text: '#fff' }, { char: 'l', bg: '#fdd835', text: '#2a3b5c' }
     ],
     [
-        { char: 'ʎ', bg: '#fdd594', text: '#2a3b5c' }, { char: 'r', bg: '#fabfa4', text: '#2a3b5c' }, { char: 'R', bg: '#faaacb', text: '#2a3b5c' },
-        { char: 'ɻ', bg: '#ffb7b2', text: '#2a3b5c' }, { char: 'x', bg: '#ffb7b2', text: '#2a3b5c' }, { char: 'tʃ', bg: '#b5ead7', text: '#2a3b5c' },
-        { char: 'dʒ', bg: '#e2f0cb', text: '#2a3b5c' }, { char: 'j', bg: '#dcedc1', text: '#2a3b5c' }, { char: 'w', bg: '#ffdac1', text: '#2a3b5c' }
+        { char: 'ʎ', bg: '#fdd835', text: '#2a3b5c' }, { char: 'r', bg: '#fdd835', text: '#2a3b5c' }, { char: 'R', bg: '#fdd835', text: '#2a3b5c' },
+        { char: 'ɻ', bg: '#fdd835', text: '#2a3b5c' }, { char: 'x', bg: '#f57c00', text: '#fff' }, { char: 'tʃ', bg: '#8e24aa', text: '#fff' },
+        { char: 'dʒ', bg: '#8e24aa', text: '#fff' }, { char: 'j', bg: '#a5d6a7', text: '#2a3b5c' }, { char: 'w', bg: '#a5d6a7', text: '#2a3b5c' }
     ],
     [
-        { char: 'a', bg: '#f1dae6', text: '#8b1e4e' }, { char: 'e', bg: '#a48aec', text: '#fff' }, { char: 'ɛ', bg: '#f06a9b', text: '#fff' },
-        { char: 'i', bg: '#63bef5', text: '#2a3b5c' }, { char: 'o', bg: '#5f9cf3', text: '#fff' }, { char: 'ɔ', bg: '#5f9cf3', text: '#fff' },
-        { char: 'u', bg: '#63bef5', text: '#2a3b5c' }
+        { char: 'a', bg: '#009688', text: '#fff' }, { char: 'e', bg: '#009688', text: '#fff' }, { char: 'ɛ', bg: '#009688', text: '#fff' },
+        { char: 'i', bg: '#009688', text: '#fff' }, { char: 'o', bg: '#009688', text: '#fff' }, { char: 'ɔ', bg: '#009688', text: '#fff' },
+        { char: 'u', bg: '#009688', text: '#fff' }
     ],
     [
-        { char: 'ã', bg: '#f1dae6', text: '#8b1e4e' }, { char: 'ẽ', bg: '#f06a9b', text: '#fff' }, { char: 'ĩ', bg: '#63bef5', text: '#2a3b5c' },
-        { char: 'õ', bg: '#5f9cf3', text: '#fff' }, { char: 'ũ', bg: '#63bef5', text: '#2a3b5c' }
+        { char: 'ã', bg: '#0716ebff', text: '#fff' }, { char: 'ẽ', bg: '#0716ebff', text: '#fff' }, { char: 'ĩ', bg: '#0716ebff', text: '#fff' },
+        { char: 'õ', bg: '#0716ebff', text: '#fff' }, { char: 'ũ', bg: '#0716ebff', text: '#fffb5c' }
     ],
     [
         { char: '[', bg: '#cfd8dc', text: '#2a3b5c' }, { char: ']', bg: '#cfd8dc', text: '#2a3b5c' },
@@ -821,7 +821,7 @@ function construirTeclado() {
                 ultimaTeclaClicada = botao;
 
                 if (fonema) {
-                    info.fonema.innerText = `[ ${teclaData.char} ]`;
+                    info.fonema.innerText = `/ ${teclaData.char} /`;
                     info.saida.innerText = fonema.saida;
                     info.modo.innerText = fonema.modo;
                     info.ponto.innerText = fonema.ponto;

@@ -1,4 +1,5 @@
-const CACHE_NAME = 'lefran-cache-v28';
+const CACHE_NAME = 'lefran-cache-v30';
+const MEDIA_CACHE_NAME = 'lefran-media-v29';
 const urlsToCache = [
   './',
   './index.html',
@@ -22,7 +23,7 @@ self.addEventListener('activate', event => {
     caches.keys().then(cacheNames => {
       return Promise.all(
         cacheNames.map(cache => {
-          if (cache !== CACHE_NAME) {
+          if (cache !== CACHE_NAME && cache !== MEDIA_CACHE_NAME) {
             return caches.delete(cache);
           }
         })
@@ -34,6 +35,29 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+
+  const requestUrl = new URL(event.request.url);
+  const isMediaRequest =
+    requestUrl.pathname.includes('/video/') ||
+    requestUrl.pathname.includes('/audio/');
+
+  if (isMediaRequest) {
+    event.respondWith(
+      caches.open(MEDIA_CACHE_NAME).then(async mediaCache => {
+        const cachedResponse = await mediaCache.match(event.request);
+        if (cachedResponse) {
+          return cachedResponse;
+        }
+
+        const networkResponse = await fetch(event.request);
+        if (networkResponse && networkResponse.status === 200) {
+          mediaCache.put(event.request, networkResponse.clone());
+        }
+        return networkResponse;
+      }).catch(() => fetch(event.request))
+    );
+    return;
+  }
 
   event.respondWith(
     fetch(event.request)

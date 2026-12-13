@@ -1,4 +1,3 @@
-// === REGISTO DO SERVICE WORKER ===
 if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js')
@@ -7,7 +6,6 @@ if ('serviceWorker' in navigator) {
     });
 }
 
-// === CONFIGURAÇÃO INICIAL ===
 const defaultConfig = { haptic: true, voice: 'mat', playbackRate: '1.0' };
 let configUsuario = { ...defaultConfig, ...JSON.parse(localStorage.getItem('lefran_config') || '{}'), voice: 'mat' };
 
@@ -189,7 +187,6 @@ function persistirEstado() {
     persistConfig();
 }
 
-// === CONFIGURAÇÕES INICIAIS ===
 if (toggleHaptic) {
     toggleHaptic.checked = configUsuario.haptic;
 }
@@ -244,13 +241,11 @@ if (btnInstall) {
     });
 }
 
-// === WAKE LOCK ===
 async function requestWakeLock() {
     if ('wakeLock' in navigator && !wakeLock) {
         try {
             wakeLock = await navigator.wakeLock.request('screen');
         } catch (err) {
-            // Ignora falhas de Wake Lock em navegadores que não o suportam.
         }
     }
 }
@@ -263,7 +258,6 @@ document.addEventListener('visibilitychange', () => {
 
 document.body.addEventListener('touchstart', () => requestWakeLock(), { once: true });
 
-// === MAPA DE ÁUDIOS ===
 const BASE_AUDIO_PATH = './audio/';
 const AUDIO_FALLBACK_TIMEOUT_MS = 1200;
 const localAudioMap = {
@@ -317,7 +311,6 @@ function getAudioFileForChar(char) {
     return null;
 }
 
-// === MAPA E CONTROLE DE VÍDEOS SILENCIOSOS ===
 const BASE_VIDEO_PATH = './video/';
 const VIDEO_PREPARE_TIMEOUT_MS = 700;
 const localVideoMap = {
@@ -360,7 +353,6 @@ const localVideoMap = {
     'ũ': 'ũ.mp4'
 };
 
-// Deslocamento inicial (em segundos) para pular a pausa inicial de cada vídeo e sincronizar a boca com o áudio
 const localVideoStartOffset = {
     p: 1.12,
     t: 1.87,
@@ -847,7 +839,6 @@ function construirTeclado() {
 
 construirTeclado();
 
-// === CONTROLOS INFERIORES ===
 document.getElementById('btn-space').addEventListener('click', () => {
     vibrarTecla();
     sequenciaDigitada.push(' ');
@@ -980,11 +971,7 @@ btnTranscribe.addEventListener('click', async () => {
     resetarBotoesAudio();
 });
 
-// === MOTOR DE REPRODUÇÃO DE PALAVRA CORRIDA (WEB AUDIO API) ===
-// Dicionário extensível para futuras palavras gravadas inteiras pela voz masculina
-const bancoPalavrasGravadas = {
-    // Exemplo: 'patu': { mat: 'audio/palavras/pato_mat.m4a' }
-};
+const bancoPalavrasGravadas = {};
 
 function getAudioContext() {
     if (!activeAudioContext) {
@@ -1013,7 +1000,6 @@ async function fetchAudioBuffer(url, ctx) {
     return decoded;
 }
 
-// Pré-carrega as vozes do sistema
 if ('speechSynthesis' in window) {
     window.speechSynthesis.getVoices();
     if (window.speechSynthesis.onvoiceschanged !== undefined) {
@@ -1023,7 +1009,6 @@ if ('speechSynthesis' in window) {
     }
 }
 
-// Seleciona a melhor voz instalada no dispositivo de acordo com o gênero (feminino ou masculino)
 function obterMelhorVozTTS(ehMasculino) {
     if (!('speechSynthesis' in window)) return null;
     const vozes = window.speechSynthesis.getVoices();
@@ -1056,7 +1041,6 @@ function obterMelhorVozTTS(ehMasculino) {
     return melhor || candidatas[0] || null;
 }
 
-// Converte símbolos fonéticos para texto em português para leitura fluida da palavra
 function converterFonemasParaTexto(arr) {
     if (!arr || !arr.length) return '';
     return arr.join('')
@@ -1088,7 +1072,6 @@ async function getAudioBuffer(url, ctx) {
     return await fetchAudioBuffer(url, ctx);
 }
 
-// Concatena todos os fonemas sem cortar nem descartar nenhuma letra (garante que todas toquem)
 function concatenarFonemasEmPalavra(itens, ctx) {
     const sampleRate = ctx.sampleRate;
     const spacePauseSamples = Math.floor(0.18 * sampleRate);
@@ -1136,7 +1119,6 @@ function concatenarFonemasEmPalavra(itens, ctx) {
         }
     }
 
-    // Normalização para evitar clipping/distorção
     let peak = 0;
     for (let i = 0; i < totalLength; i++) {
         const valL = Math.abs(masterLeft[i]);
@@ -1187,7 +1169,6 @@ if (btnPlayWord) {
         const voice = 'mat';
         const textoLimpo = converterFonemasParaTexto(sequenciaDigitada).toLowerCase();
 
-        // 1. Prioridade: Se existir a palavra gravada completa em estúdio
         const palavraGravada = bancoPalavrasGravadas[textoLimpo];
         if (palavraGravada) {
             const arquivoPalavra = palavraGravada.mat || palavraGravada[voice];
@@ -1208,7 +1189,6 @@ if (btnPlayWord) {
             }
         }
 
-        // 2. Fala Contínua da Palavra (Síntese de Voz Nativa em Português Brasileiro - Voz Masculina)
         if ('speechSynthesis' in window && textoLimpo) {
             window.speechSynthesis.cancel();
             const utterance = new SpeechSynthesisUtterance(textoLimpo);
@@ -1216,7 +1196,6 @@ if (btnPlayWord) {
             utterance.rate = Math.min(1.4, Math.max(0.7, getPlaybackRate()));
 
             const ehMasculino = true;
-            // Ajusta o tom (pitch) mais grave para voz masculina
             utterance.pitch = 0.8;
 
             const vozEscolhida = obterMelhorVozTTS(ehMasculino);
@@ -1240,7 +1219,6 @@ if (btnPlayWord) {
             return;
         }
 
-        // 3. Fallback: Concatenação segura de todos os fonemas sem cortes
         const ctx = getAudioContext();
         if (!ctx) {
             resetarBotoesAudio();
@@ -1377,7 +1355,6 @@ if (isIos() && !isInStandaloneMode()) {
 if (closeIosPrompt) {
     closeIosPrompt.addEventListener('click', () => {
         iosPrompt.style.display = 'none';
-        // Guarda na sessão para não mostrar novamente até ele recarregar a aba
         sessionStorage.setItem('ios_prompt_fechado', 'true');
     });
 }

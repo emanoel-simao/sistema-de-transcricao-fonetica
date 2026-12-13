@@ -1,5 +1,5 @@
 Sistema de Transcrição Fonética
-🔗 Acesse a aplicação online: https://sdtf-pb.netlify.app/
+🔗 Acesse a aplicação online: (https://sistema-digital-transcricao-fonetica.netlify.app/)
 
 📖 Sobre o Projeto
 O Sistema de Transcrição Fonética é uma aplicação web interativa desenvolvida para facilitar a transcrição fonética do português brasileiro.
@@ -23,7 +23,7 @@ CSS3: Estilização, layout e responsividade.
 JavaScript: Lógica de funcionamento do teclado, manipulação do DOM, registro do Service Worker (PWA) e lógica de reprodução de áudio.
 
 🛠️ Como usar
-Acesse o sistema através do link: https://sdtf-pb.netlify.app/
+Acesse o sistema através do link: (https://sistema-digital-transcricao-fonetica.netlify.app/)
 
 Clique ou toque nos símbolos do teclado na tela para montar a sua transcrição fonética.
 

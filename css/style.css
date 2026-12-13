@@ -356,6 +356,71 @@ button.key-exact.playing-karaoke {
     background: var(--danger-gradient);
 }
 
+.phoneme-legend {
+    width: 100%;
+    max-width: 760px;
+    margin-top: 16px;
+    padding: 10px 14px 8px;
+    border: 2px solid #d9dbe8;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.72);
+    box-shadow: 0 4px 10px rgba(74, 82, 128, 0.12);
+}
+
+.phoneme-legend-items {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px 10px;
+    align-items: center;
+}
+
+.legend-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    color: var(--text-main);
+    font-size: clamp(0.78rem, 1.2vw, 0.96rem);
+    font-weight: 500;
+    white-space: nowrap;
+}
+
+.legend-dot {
+    width: clamp(18px, 2vw, 24px);
+    aspect-ratio: 1;
+    flex-shrink: 0;
+    border-radius: 50%;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.legend-dot--pink { background: #f26896; }
+.legend-dot--light-blue { background: #5bb7f6; }
+.legend-dot--orange { background: #f57c00; }
+.legend-dot--yellow { background: #fdd835; }
+.legend-dot--purple { background: #8e24aa; }
+.legend-dot--light-green { background: #a5d6a7; }
+.legend-dot--dark-green { background: #009688; }
+.legend-dot--dark-blue { background: #0716eb; }
+
+.phoneme-legend-source {
+    margin-top: 9px;
+    text-align: center;
+    color: #5f6275;
+    font-family: Georgia, 'Times New Roman', serif;
+    font-size: clamp(0.68rem, 1vw, 0.82rem);
+    font-style: italic;
+    line-height: 1.25;
+}
+
+[data-theme="dark"] .phoneme-legend {
+    background: rgba(30, 30, 30, 0.72);
+    border-color: #55566a;
+}
+
+[data-theme="dark"] .phoneme-legend-source {
+    color: #c8c8d2;
+}
+
 .right-column {
     display: flex;
     flex-direction: column;
@@ -634,6 +699,23 @@ button.key-exact.playing-karaoke {
 
     .keyboard-actions {
         grid-template-columns: 1fr;
+    }
+
+    .phoneme-legend {
+        padding-inline: 10px;
+    }
+
+    .phoneme-legend-items {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px 8px;
+    }
+
+    .legend-item {
+        font-size: 0.78rem;
+    }
+
+    .legend-dot {
+        width: 20px;
     }
 
     .audio-buttons {

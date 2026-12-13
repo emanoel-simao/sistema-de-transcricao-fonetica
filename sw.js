@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lefran-cache-v25';
+const CACHE_NAME = 'lefran-cache-v28';
 const urlsToCache = [
   './',
   './index.html',

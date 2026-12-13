@@ -600,11 +600,11 @@ const layoutExato = [
     [
         { char: 'ɲ', bg: '#5bb7f6', text: '#fff' }, { char: 'f', bg: '#f57c00', text: '#fff' }, { char: 's', bg: '#f57c00', text: '#fff' },
         { char: 'ʃ', bg: '#f57c00', text: '#fff' }, { char: 'v', bg: '#f57c00', text: '#fff' }, { char: 'z', bg: '#f57c00', text: '#fff' },
-        { char: 'ʒ', bg: '#f57c00', text: '#fff' }, { char: 'l', bg: '#fdd835', text: '#2a3b5c' }
+        { char: 'ʒ', bg: '#f57c00', text: '#fff' }, { char: 'x', bg: '#f57c00', text: '#fff' }
     ],
     [
         { char: 'ʎ', bg: '#fdd835', text: '#2a3b5c' }, { char: 'r', bg: '#fdd835', text: '#2a3b5c' }, { char: 'R', bg: '#fdd835', text: '#2a3b5c' },
-        { char: 'ɻ', bg: '#fdd835', text: '#2a3b5c' }, { char: 'x', bg: '#f57c00', text: '#fff' }, { char: 'tʃ', bg: '#8e24aa', text: '#fff' },
+        { char: 'ɻ', bg: '#fdd835', text: '#2a3b5c' }, { char: 'l', bg: '#fdd835', text: '#2a3b5c' }, { char: 'tʃ', bg: '#8e24aa', text: '#fff' },
         { char: 'dʒ', bg: '#8e24aa', text: '#fff' }, { char: 'j', bg: '#a5d6a7', text: '#2a3b5c' }, { char: 'w', bg: '#a5d6a7', text: '#2a3b5c' }
     ],
     [
